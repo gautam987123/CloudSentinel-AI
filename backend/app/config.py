@@ -1,0 +1,25 @@
+# CPU thresholds
+CPU_WARNING_THRESHOLD = 70
+CPU_CRITICAL_THRESHOLD = 85
+
+# Memory thresholds
+MEMORY_WARNING_THRESHOLD = 80
+MEMORY_CRITICAL_THRESHOLD = 90
+
+# Disk thresholds
+DISK_WARNING_THRESHOLD = 75
+DISK_CRITICAL_THRESHOLD = 90
+
+# Statistical detection
+Z_SCORE_THRESHOLD = 3
+
+# Persistence
+CONSECUTIVE_READINGS_REQUIRED = 3
+
+# Historical window
+ROLLING_WINDOW_SIZE = 60
+# Metric source configuration
+METRIC_SOURCE = "SIMULATOR"
+
+# AWS configuration
+AWS_REGION = "ap-south-1"
