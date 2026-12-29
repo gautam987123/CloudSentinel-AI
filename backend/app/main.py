@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from backend.app.database.database import get_connection, get_recent_readings
 from backend.app.cost.calculator import calculate_instance_cost
+from backend.app.diagnosis.llm_diagnosis import diagnose_alert
 from backend.app.ai.diagnosis import generate_diagnosis
 from backend.app.forecasting import forecast_resource_usage
 
@@ -226,3 +227,65 @@ def diagnose_instance(instance_id: str):
             status_code=status_code,
             detail=message
         )
+
+
+# ==========================================
+# PHASE 8: LLM ALERT DIAGNOSIS
+# ==========================================
+
+@app.get("/alerts/{alert_id}/diagnosis")
+def get_alert_diagnosis(alert_id: int):
+
+    with get_connection() as conn:
+
+        alert = conn.execute("""
+            SELECT id, instance_id, metric, severity, reason, score
+            FROM alerts
+            WHERE id = ?
+        """, (alert_id,)).fetchone()
+
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Alert not found"
+        )
+
+    alert = dict(alert)
+
+    metric = alert["metric"].lower()
+
+    allowed_metrics = {
+        "cpu": "cpu",
+        "memory": "memory",
+        "disk": "disk"
+    }
+
+    value = None
+
+    if metric in allowed_metrics:
+
+        column = allowed_metrics[metric]
+
+        with get_connection() as conn:
+
+            reading = conn.execute(
+                f"""
+                SELECT {column}
+                FROM metrics
+                WHERE instance_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (alert["instance_id"],)
+            ).fetchone()
+
+        if reading:
+            value = reading[column]
+
+    return diagnose_alert(
+        instance_id=alert["instance_id"],
+        metric=alert["metric"],
+        value=value,
+        severity=alert["severity"],
+        reason=alert["reason"]
+    )
