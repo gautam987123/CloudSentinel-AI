@@ -21,6 +21,10 @@ from backend.app.detection.statistical import detect_statistical
 from backend.app.detection.persistence import check_persistence
 from backend.app.detection.isolation_forest import detect_isolation_forest
 from backend.app.sources.aws_cloudwatch import AWSCloudWatchSource
+from backend.app.remediation.engine import (
+    execute_remediation,
+    verify_remediation,
+)
 
 
 MONITOR_INTERVAL_SECONDS = 5
@@ -69,7 +73,7 @@ class EC2Instance:
 
         # Memory behaviour
         if self.active_fault == "memory_leak":
-            self.memory = min(100, self.memory + 1)
+            self.memory = min(100, self.memory + 10)
         else:
             self.memory = max(0, min(100, self.memory + random.randint(-5, 5)))
 
@@ -162,6 +166,7 @@ class InfrastructureSimulator:
 
         self.instances = []
         self.anomaly_history = {}
+        self.remediation_pending = {}
 
         # Automatic fault injection schedule
         self.next_fault_interval = 12
@@ -406,6 +411,23 @@ class InfrastructureSimulator:
                         f"{alert['reason']}"
                     )
 
+                    # Phase 9: simulator-only automatic remediation
+                    if self.instances:
+                        instance = next(
+                            (
+                                item for item in self.instances
+                                if item.id == alert["instance_id"]
+                            ),
+                            None,
+                        )
+
+                        if instance is not None:
+                            execute_remediation(
+                                instance,
+                                alert,
+                                self.remediation_pending,
+                            )
+
             # STEP 6: Resolve recovered metrics
 
             for metric in ("cpu", "memory", "disk"):
@@ -497,6 +519,14 @@ class InfrastructureSimulator:
                     )
 
                 self.save_metrics(readings)
+
+                # Phase 9: verify recovery after remediation
+                if source_name == "SIMULATOR":
+                    for reading in readings:
+                        verify_remediation(
+                            reading,
+                            self.remediation_pending,
+                        )
 
                 print(
                     "\\nMetrics successfully processed and saved."
