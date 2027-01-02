@@ -1,19 +1,56 @@
 from datetime import datetime, timedelta, timezone
-
+import threading
+from contextlib import asynccontextmanager
+from backend.app.container.monitor import start_monitor
 from fastapi import FastAPI, HTTPException, Query
 
-from backend.app.database.database import get_connection, get_recent_readings
+from backend.app.database.database import (
+    get_connection,
+    get_recent_readings,
+    get_remediation_history,
+)
 from backend.app.cost.calculator import calculate_instance_cost
 from backend.app.diagnosis.llm_diagnosis import diagnose_alert
 from backend.app.ai.diagnosis import generate_diagnosis
 from backend.app.forecasting import forecast_resource_usage
+from backend.app.container.engine import (
+    get_container_status,
+    check_container_health,
+    check_container_exists,
+)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    stop_event = threading.Event()
+
+    monitor_thread = threading.Thread(
+        target=start_monitor,
+        args=(stop_event,),
+        daemon=True,
+        name="cloudsentinel-container-monitor",
+    )
+
+    print("[STARTUP] Starting CloudSentinel container monitor...")
+    monitor_thread.start()
+
+    yield
+
+    print("[SHUTDOWN] Stopping CloudSentinel container monitor...")
+    stop_event.set()
+    monitor_thread.join(timeout=15)
+
+    if monitor_thread.is_alive():
+        print("[WARNING] Monitor thread did not stop within 15 seconds.")
+    else:
+        print("[SHUTDOWN] Container monitor stopped successfully.")
+
 
 app = FastAPI(
     title="CloudSentinel API",
     description="Infrastructure Monitoring Backend",
-    version="1.1.0"
+    version="1.1.0",
+    lifespan=lifespan,
 )
-
 
 # ==========================================
 # HELPER: CHECK INSTANCE
@@ -289,3 +326,37 @@ def get_alert_diagnosis(alert_id: int):
         severity=alert["severity"],
         reason=alert["reason"]
     )
+# ==========================================
+# PHASE 10: CONTAINER SELF-HEALING
+# ==========================================
+
+@app.get("/container/status")
+def container_status():
+
+    exists = check_container_exists()
+
+    if not exists:
+        return {
+            "container": "cs-server-01",
+            "exists": False,
+            "container_status": "NOT_FOUND",
+            "http_status": "UNKNOWN",
+        }
+
+    status = get_container_status()
+    healthy = check_container_health()
+
+    return {
+        "container": "cs-server-01",
+        "exists": True,
+        "container_status": status,
+        "http_status": "HEALTHY" if healthy else "DOWN",
+    }
+
+
+@app.get("/container/remediations")
+def container_remediations(
+    limit: int = Query(default=100, gt=0, le=1000)
+):
+
+    return get_remediation_history(limit)

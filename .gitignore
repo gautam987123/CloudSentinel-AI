@@ -1,0 +1,44 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor files
+.vscode/
+
+# Local databases and generated data
+backend/data/
+*.db-journal
+
+# Backup and temporary files
+*.bak
+*.backup
+*.save
+*.phase*-backup
+*.tmp
+
+# Local environment and secrets
+.streamlit/secrets.toml
+
+# Accidental editor and scratch files
+test.py
+touch
+e 8 AI diagnosis and forecasting"
+
+# Local development instructions and legacy files
+.agents/
+backend/app/database_old.py
+*.phase*_backup

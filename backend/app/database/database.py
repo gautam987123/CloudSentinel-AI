@@ -372,3 +372,14 @@ def update_remediation_status(remediation_id, status, message):
             SET status = ?, message = ?
             WHERE id = ?
         """, (status, message, remediation_id))
+def get_remediation_history(limit=100):
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT id, instance_id, metric, severity,
+                   action, status, message, timestamp
+            FROM remediations
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+    return [dict(row) for row in rows]

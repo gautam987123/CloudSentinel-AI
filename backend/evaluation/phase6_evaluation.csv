@@ -1,0 +1,4 @@
+detector,faults_detected,total_faults,true_alert_episodes,false_alert_episodes,total_alert_episodes,precision,recall,average_detection_delay_seconds
+rules,11,20,8,30,38,0.2105,0.55,7.1
+statistical,2,20,2,7,9,0.2222,0.1,21.01
+isolation_forest,20,20,7,3,10,0.7,1.0,6.01
